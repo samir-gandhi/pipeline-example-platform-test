@@ -1,5 +1,12 @@
 
 
+# Browser-callable origins (scheme + host) of the app's redirect URIs.
+locals {
+  app_origins = [for uri in var.oidc_redirect_uris :
+    regex("^(https?://[^/]+)", uri)[0]
+  ]
+}
+
 resource "pingone_application" "baseline_reference_customer_portal" {
   environment_id         = pingone_environment.brand.id
   name                   = "baseline-reference Customer Portal"
@@ -32,6 +39,46 @@ resource "pingone_application" "baseline_reference_customer_portal" {
       key_rotation_policy_id = pingone_key_rotation_policy.brand.id
     }
     support_unsigned_request_object = false
+    # The authorize redirect and dashboard token exchange are browser calls
+    # from the app's origin; allow them explicitly.
+    cors_settings = {
+      behavior = "ALLOW_SPECIFIC_ORIGINS"
+      origins  = local.app_origins
+    }
   }
 }
 
+
+# Predefined OpenID Connect resource + the standard scopes the portal app
+# requests during authorize. Scopes are per-environment resources, so they
+# are looked up, not created.
+data "pingone_resource_scope" "openid" {
+  environment_id = pingone_environment.brand.id
+  resource_type  = "OPENID_CONNECT"
+  name           = "openid"
+}
+
+data "pingone_resource_scope" "profile" {
+  environment_id = pingone_environment.brand.id
+  resource_type  = "OPENID_CONNECT"
+  name           = "profile"
+}
+
+data "pingone_resource_scope" "email" {
+  environment_id = pingone_environment.brand.id
+  resource_type  = "OPENID_CONNECT"
+  name           = "email"
+}
+
+# The invoking application must be granted the scopes it sends in the
+# authorize request.
+resource "pingone_application_resource_grant" "portal_oidc" {
+  environment_id = pingone_environment.brand.id
+  application_id = pingone_application.baseline_reference_customer_portal.id
+  resource_type  = "OPENID_CONNECT"
+  scopes = [
+    data.pingone_resource_scope.openid.id,
+    data.pingone_resource_scope.profile.id,
+    data.pingone_resource_scope.email.id,
+  ]
+}
