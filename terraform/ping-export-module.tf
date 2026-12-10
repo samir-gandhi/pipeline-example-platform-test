@@ -1,5 +1,4 @@
 # DERIVED-CONNECTOR-CREDS: hand-maintained wrapper; export script restores this form
-
 module "ping-export" {
   source = "./ping-export-module"
 
