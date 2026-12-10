@@ -1,222 +1,183 @@
 # GitOps Resilience Demo Script
 
-Exact commands for the six use-case demo. Repo: `pipeline-example-platform-test`.
-Estimated total: 25–35 minutes including pipeline waits.
+Live walkthrough of the Ping Identity GitOps Terraform pipeline. Repo:
+`pipeline-example-platform-test`. Flow: ~30 minutes including pipeline waits.
 
-Baseline under test: the **IRCO Starter Kit** sign-on flow (module
-`terraform/ping-export-module`) — form-based sign-on/registration with a
-Terms-of-Service agreement. Key resource names:
-
-- Flow: **IRCO Starter Kit** (flow policy: **PingOne - Sign On and Registration**)
-- DaVinci app: **PingOne SSO Connection** · OIDC app: **baseline-reference Customer Portal**
-- Population: **Local Users** · Agreement: **Terms of Service**
-- Worker apps: **Master Environment** (module) + **Passwordless Solution Worker** (root)
-- prod sample app is pipeline-hosted at **https://demo.pingdevops.com**; feature
-  envs run it locally on **https://127.0.0.1:8080/index.html**
+Narrative: start a feature in the background, prove prod heals itself from
+drift, build a real change in a dev environment, export it to code, promote
+it through qa to prod, tag it as a release — then change our minds and revert.
 
 ## Conventions
 
 - All shell commands run from the repo root (`pipeline-example-platform-test/`).
-- Pipeline waits: watch https://github.com/samir-gandhi/pipeline-example-platform-test/actions
-- `localsecrets` holds Terraform/PingOne worker + AWS creds; `pingcli-localsecrets`
-  holds Terraformer creds. Neither is committed. Regen AWS/PingOne creds with
-  `sh scripts/regen_localsecrets.sh` when STS tokens expire.
-- Feature branch name = PingOne environment name = state key.
-- Drift helpers refuse prod/qa unless `--allow-protected` (the drift demo
-  targets prod by design; every operation is reversible by the pipeline).
+- `origin` uses HTTPS with the `gh` credential helper (authed as
+  `samir-gandhi`). Watch pipelines at
+  https://github.com/samir-gandhi/pipeline-example-platform-test/actions
+- Tenant: BBC EU (`pingone.eu`). Prod app: https://demo.pingdevops.com
+- `localsecrets` (gitignored) holds worker creds, regenerated from 1Password
+  via `./scripts/regen_localsecrets.sh`.
 
 ---
 
 ## Phase 0 — Prep (before audience)
 
-### 0.1 Logins
-
 ```sh
-# GitHub CLI (once per machine):
-gh auth switch -h github.com -u samir-gandhi        # repo owner account
+gh auth switch -h github.com -u samir-gandhi       # repo owner account
 
 # PingCLI (human device-code login; expires ~1 day):
-pingcli pingone auth login                          # follow browser prompt
-pingcli pingone auth status                         # expect: Authenticated
+pingcli pingone auth login                         # follow browser prompt — BBC tenant
+pingcli pingone auth status                        # expect: Authenticated
+
+source localsecrets                                # worker creds + AWS + state vars
+export PINGCLI_PINGONE_ROOT_DOMAIN=pingone.eu
+
+# Sanity: prod environment healthy and reconciled with Git
+sh scripts/demo/validate_resources.sh --env prod   # expect all OK
 ```
 
-### 0.2 Source credentials
-
-```sh
-source localsecrets
-source pingcli-localsecrets
-export PINGCLI_PINGONE_ROOT_DOMAIN=pingone.com
-```
-
-### 0.3 Release state (one-time, before the demo)
-
-Promote the release branch through qa (repo convention: PRs feature → qa → prod):
-
-```sh
-gh pr create --base qa --head 51-new-feature-bbb \
-  --title "Release: IRCO baseline + demo tooling" --fill
-gh pr merge 51-new-feature-bbb --merge              # wait for qa deploy green
-gh pr create --base prod --head qa --title "Promote qa to prod" --fill
-gh pr merge qa --merge                              # wait for prod deploy green
-git checkout prod && git pull
-git tag baseline-v0.3.0 && git push origin baseline-v0.3.0
-git checkout 51-new-feature-bbb
-```
-
-### 0.4 Sanity check
-
-```sh
-make devcheck                                       # fmt/lint/validate
-sh scripts/demo/validate_resources.sh --env prod    # all OK
-
-_env_id=$(pingcli pingone api "environments?size=100" -O json --log-level error \
-  --query 'data._embedded.environments[].{n:name,i:id}' | jq -r '.[] | select(.n=="prod") | .i')
-pingcli davinci flows list -e "${_env_id}" -O json --log-level error | jq -r '.data[]?.name'
-```
+Point out in GitHub: `prod` and `qa` branches are green, tag `v1.1.0` marks
+the current approved release, the Drift workflow runs hourly.
 
 ---
 
-## Phase 1 — Break prod (UC 5 setup)
-
-Change the flow title in the **prod** environment via DaVinci (UI or API). The
-scripted way:
+## Phase 1 — Feature branch (start early, runs in background)
 
 ```sh
-sh scripts/demo/inject_drift.sh --env prod --allow-protected --type flow-rename
-#   drift injected: flow renamed to 'IRCO Starter Kit DRIFT'
+git checkout prod && git pull origin prod
+git checkout -b 20-add-phone-connector && git push -u origin 20-add-phone-connector
 ```
 
-UI way: PingOne admin → DaVinci Administrators → **prod** environment →
-Flows → *IRCO Starter Kit* → rename title to `IRCO Starter Kit DRIFT`.
+While you demo the other phases, the pipeline provisions a **new PingOne
+environment** (`20-add-phone-connector`) in the background: environment,
+population, agreements, workers, the DaVinci Protect stack, and role
+assignments — everything as code. Nothing manual.
 
-Show the drift: the flow title is wrong in the DaVinci console. The end-user
-journey still works (a rename is cosmetic) — the drift is in configuration,
-and Terraform catches it:
-
-```sh
-open https://demo.pingdevops.com                    # prod app, pipeline-hosted
-```
+Watch the run go green before Phase 3.
 
 ---
 
-## Phase 2 — Drift detection + automated remediation (UC 4)
+## Phase 2 — Drift in prod + automated remediation (UC 4)
+
+Break prod by hand — the DaVinci console way, or the scripted equivalent:
 
 ```sh
-# Trigger the drift workflow against prod (no remediation first):
-gh workflow run "Drift Detection and Remediation" -R samir-gandhi/pipeline-example-platform-test --ref prod -f remediate=false
-# Watch it fail with the drift summary (terraform plan diff in the run summary)
-
-# Now remediate through the pipeline:
-gh workflow run "Drift Detection and Remediation" -R samir-gandhi/pipeline-example-platform-test --ref prod -f remediate=true
+sh scripts/demo/inject_drift.sh --env prod --type flow-rename
+#   flow renamed to 'PingOne DaVinci API BADEmail Example'
 ```
 
-Watch the second run apply. Verify title corrected:
+Show the broken title in the DaVinci console (prod environment → Flows).
+Then let the pipeline detect and correct it:
 
 ```sh
-sh scripts/demo/validate_resources.sh --env prod    # all OK = title fixed, plan exit 0
-pingcli davinci flows list -e "<prod env id>" -O json --log-level error | jq -r '.data[]?.name'
+# Detect only — the run FAILS, showing the drift diff as its summary:
+gh workflow run "Drift Detection and Remediation" --ref prod -f remediate=false
+
+# Remediate — the workflow applies the plan, restoring Git as source of truth:
+gh workflow run "Drift Detection and Remediation" --ref prod -f remediate=true
 ```
+
+Verify:
+
+```sh
+sh scripts/demo/validate_resources.sh --env prod   # all OK, title restored
+```
+
+Talking point: an hourly cron runs the same detection; Git is the source of
+truth, and out-of-band changes are pulled back automatically.
 
 ---
 
-## Phase 3 — Revert prod from QA (UC 1 + 2)
+## Phase 3 — Build the feature in the dev environment, export as code (UC 3)
 
-Simulate a bad release reaching prod (in real life: a bad merge). Force a
-known-bad state into prod, then revert to the approved release:
+In the DaVinci console for the **`20-add-phone-connector`** environment:
 
-```sh
-# Make a bad change on prod (deliberate):
-git checkout prod && git pull
-sed -i '' 's/= "Terms of Service"/= "Terms of Service BROKEN"/' terraform/ping-export-module/pingone_agreement.tf
-git commit -am "BAD: break agreement title" && git push origin prod
-# wait for Feature Deploy Push green, show agreement renamed in PingOne
+1. Connections → add a connector (e.g. **Http** — quick, no credentials
+   needed; name it `Phone Lookup`)
+2. Optionally touch the flow (rename a node or the flow title)
 
-# Roll back to the approved release:
-git revert HEAD --no-edit && git push origin prod
-# wait for Feature Deploy Push -> apply log shows the agreement title restored
-```
-
-Point out in the UI: git history shows `BAD` commit then `Revert`; the pipeline
-restored the state; the `baseline-v0.3.0` tag marks the approved release.
-
-Restore-from-Git variant (UC 2): delete the **Local Users** population in the
-PingOne UI, then re-run the **Deploy** job of the last successful `prod` run —
-resource returns.
+Export the console work as code (~2s, zero post-processing):
 
 ```sh
-sh scripts/demo/validate_resources.sh --env prod    # green again
-```
+git checkout 20-add-phone-connector
+sh scripts/export_pingone.sh
+#   module regenerated + connector vars/env-id stripped by post-hooks
+git status                                        # generated files changed
 
----
-
-## Phase 4 — Working application (UC 5)
-
-```sh
-sh scripts/demo/validate_resources.sh --env prod    # ~12 OK lines incl. flow deployed
-open https://demo.pingdevops.com                    # prod app, pipeline-hosted
-
-# Feature-branch envs have no DNS — run the app locally instead:
-sh scripts/demo/serve_app.sh &                      # https://127.0.0.1:8080/index.html
-```
-
-Browser: register a new user (e.g. `demouser1@mailinator.com` / `2FederateM0re!`)
-→ accept the **Terms of Service** agreement → verify email → dashboard shows
-the signed-in address. End-user journey works — flow, forms, agreement,
-connectors, notifications all restored from Git.
-
----
-
-## Phase 5 — New feature + export (UC 3 + export capability)
-
-```sh
-# 1. Create the feature branch (GitHub Issue -> Create a branch, or locally):
-git checkout prod && git pull && git checkout -b rename-email-username && git push -u origin rename-email-username
-# -> push.yml provisions a sandbox PingOne environment named after the branch (~3 min)
-
-# 2. Build the change in the sandbox's DaVinci console: edit the sign-on form's
-#    email label (Email -> Username). Save + publish. No Terraform here.
-
-# 3. Export the console work as code:
-source localsecrets
-_env_id=$(pingcli pingone api "environments?size=100" -O json --log-level error \
-  --query 'data._embedded.environments[].{n:name,i:id}' \
-  | jq -r '.[] | select(.n=="rename-email-username") | .i')
-sh scripts/export_pingone.sh --environment-id "${_env_id}"   # writes terraform/ping-export-module
-git status                                                   # generated files changed
-
-# Plan the sandbox against its own state: the exported console work differs
-# from the last-deployed code (exit 2 = drift captured by the export).
-export TF_VAR_pingone_environment_name=rename-email-username
-terraform -chdir=terraform init -input=false -reconfigure \
-  -backend-config="bucket=${TF_VAR_tf_state_bucket}" \
-  -backend-config="region=${TF_VAR_tf_state_region}" \
-  -backend-config="key=${TF_VAR_tf_state_key_prefix}/dev/rename-email-username/terraform.tfstate"
 terraform -chdir=terraform plan -input=false -detailed-exitcode
-
-# 4. Commit, push, open PR to qa: the plan job shows the diff as review artifact.
-terraform fmt -recursive terraform/
-git add terraform/ && git commit -m "Rename email label to Username" && git push origin rename-email-username
-gh pr create --base qa --head rename-email-username --title "Feature: rename email label to Username" --fill
-# merge PR -> qa deploy; then PR qa -> prod for promotion
+#   exit 2 with the new connector in the diff = reconciliation proof (UC 3):
+#   deployed env and code agree; the diff is the feature itself
 ```
 
-Reconciliation proof (UC 3): after the promotion apply, `terraform plan` says
-`No changes` — deployed resources now match code exactly.
+---
+
+## Phase 4 — Promote: PR → qa → prod, tag the release (UC 1, 2, 6)
+
+```sh
+git add terraform/ && git commit -m "Add Phone Lookup connection" && git push origin 20-add-phone-connector
+
+# Review artifact: the PR plan job shows the exact infrastructure diff
+gh pr create --base qa --head 20-add-phone-connector \
+  --title "Add Phone Lookup connection" --fill
+# merge the PR -> pipeline deploys the change into the qa environment
+
+# Promote qa -> prod the same way:
+gh pr create --base prod --head qa --title "Promote Phone Lookup to prod" --fill
+# merge -> prod deploy
+
+# Mark the approved release:
+git checkout prod && git pull origin prod && git tag v1.2.0 && git push origin v1.2.0
+```
+
+Show in the PingOne console: the connector exists in qa's environment, then
+in prod's — identical, because both were applied from the same code.
+
+---
+
+## Phase 5 — Rollback: revert prod to the approved release (UC 1 + 2)
+
+A tweak landed after the release (say, an over-eager flow title tweak that
+we now regret):
+
+```sh
+git checkout prod
+sed -i '' 's/name           = "Terms of Service"/name           = "Terms of Service v2"/' terraform/pingone_platform.tf
+git commit -am "Post-release tweak" && git push origin prod
+# wait for Feature Deploy Push -> agreement title changes in prod
+```
+
+Now decide we preferred `v1.2.0` and revert prod to the approved release:
+
+```sh
+git revert HEAD --no-edit                          # undoes the post-release commit
+git push origin prod
+# -> Feature Deploy Push: plan restores the v1.2.0 state exactly
+```
+
+In the Actions log, show the plan summary: the agreement name restored,
+nothing else touched. In PingOne: prod matches `v1.2.0` again. The qa
+environment is unaffected — environments are independent.
+
+Optional UC 2 flourish (restore-from-Git): delete the population
+`Sample Users` in the prod PingOne console, then re-run the **Deploy** job of
+the last successful prod run — the population returns from code.
 
 ---
 
 ## Phase 6 — Audit trail (UC 6)
 
 ```sh
-sh scripts/demo/audit_report.sh --branch prod \
-  --since "$(date -u -v-1H '+%Y-%m-%dT%H:%M:%SZ')" > demo-audit.md   # macOS date; ISO8601
+sh scripts/demo/audit_report.sh --branch prod --since "$(date -v-2H '+%Y-%m-%dT%H:%M:%SZ')" > demo-audit.md
 ```
 
 Then narrate in GitHub UI:
-1. **Actions** — every deploy, drift run, revert run with plan summaries.
-2. **Commits/PRs** — the BAD commit, its revert, the export PR review.
-3. **Tags** — `baseline-v0.3.0` marks the approved release.
-4. **Artifacts** — plan output attached in run summaries.
+1. **Actions** — the feature deploy, two drift runs (fail + remediate), the
+   promotion deploys, the revert run, each with its plan summary
+2. **PRs** — the feature review with the plan as the review artifact, and the
+   revert commit
+3. **Tags** — `v1.2.0` marks the release we reverted; the tag survives as the
+   record even after rollback, proving release discipline
+4. **Environments** — the feature branch's own environment, created and
+   (if the branch is deleted) destroyed by the pipeline
 
 ---
 
@@ -224,11 +185,13 @@ Then narrate in GitHub UI:
 
 | Symptom | Fix |
 |---|---|
-| `pingcli not authenticated` | `pingcli pingone auth login` |
-| AWS `ExpiredToken` (STS) on plan/apply | regenerate creds: `sh scripts/regen_localsecrets.sh` |
-| CI: `base64: invalid input` | re-upload the secret: `gh secret set --app actions TERRAFORM_ENV_BASE64 --body "$(base64 -i localsecrets \| tr -d '\n')"` |
-| Flow delete blocked (`CONSTRAINT_VIOLATION`) | pipeline pre-applies the flow-policy chain first (push.yml, local_feature_deploy.sh). Local fallback: `terraform apply -target=module.baseline.pingone_davinci_flow.irco_starter_kit -target=module.baseline.pingone_davinci_flow_deploy.irco_starter_kit -target=module.baseline.pingone_davinci_flow_enable.irco_starter_kit -target=module.baseline.pingone_davinci_application_flow_policy.pingone___sign_on_and_registration`, then full apply |
-| Agreement won't delete | disable via PUT first, then DELETE (inject_drift.sh does this) |
-| Export clobbers the module wrapper with var-based creds | post-export hooks restore the derived-credential wrapper; rerun `sh scripts/export_pingone.sh` |
-| Promote fails `UNIQUENESS_VIOLATION` | leftover env holds the branch name: delete the orphan env + clear its state key, rerun failed jobs |
-| SSH push fails (wrong account) | push over HTTPS: `git push https://github.com/samir-gandhi/pipeline-example-platform-test.git <branch>` with `gh` authed as `samir-gandhi` |
+| `pingcli not authenticated` | `pingcli pingone auth login` (BBC tenant) |
+| CI: `base64: invalid input` | `gh secret set --app actions TERRAFORM_ENV_BASE64 --body "$(base64 -i localsecrets \| tr -d '\n')"` |
+| `localsecrets` missing/stale | `./scripts/regen_localsecrets.sh` (resolves 1Password refs) |
+| Flow delete blocked (`CONSTRAINT_VIOLATION`) | rebind flow policy first (`terraform apply -target=...policy...`), then full apply |
+| Agreement won't delete | disable via PUT first, then DELETE |
+| ACM: `Tried to create resource record set ... already exists` | validation records are prod-managed; import into state: `terraform -chdir=terraform import 'aws_route53_record.sample_app_cert_validation["<domain>"]' "Z5N4EF12SSGL2_<record>._CNAME"` |
+| Export leaves empty module | export tool couldn't read DaVinci (wrong creds/region); check worker has DaVinci scopes and `PINGCLI_PINGONE_REGION_CODE=EU` |
+| DNS: browser can't resolve `demo.pingdevops.com` | router cached the pre-launch NXDOMAIN; switch to DoH/1.1.1.1 or wait out the SOA TTL |
+| SSH push fails (wrong account) | `origin` is HTTPS + gh credential helper; if reset, `gh auth setup-git` |
+| Local app: `https://127.0.0.1:8443` cert warning | expected (self-signed); accept to continue |
