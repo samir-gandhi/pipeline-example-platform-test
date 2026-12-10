@@ -44,6 +44,10 @@ grep -q 'pingone_environment.target_environment.id' terraform/ping-export-module
 ! grep -R -q 'PING_EXPORT_TFVARS' .github/workflows scripts
 test ! -e scripts/upload_ping_export_tfvars.sh
 
+# Sample-app config follows the tenant region; Protect requires the Risk service.
+grep -Fq 'pingOneDomain: \"${lower(var.pingone_client_region_code)}\"' terraform/protect_app.tf
+grep -Fq 'type = "Risk"' terraform/pingone_platform.tf
+
 # Generated/runtime files are ignored; authored Terraform remains visible.
 for path in tfplan plan.tfplan terraform/terraform.tfplan tfvars terraform/terraform-debug.log; do
   git check-ignore -q "${path}"
