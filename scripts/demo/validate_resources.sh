@@ -3,9 +3,8 @@
 # operational. Used as post-rollback/remediation evidence in the demo.
 # Usage: scripts/demo/validate_resources.sh [--env <environment-name>]
 #
-# Checks mirror the IRCO baseline module (terraform/ping-export-module) plus the
-# root-level protect/sample-app resources. Exits non-zero and prints FAILED
-# lines when a managed resource is missing or not operational.
+# Exits non-zero and prints FAILED lines when a managed resource is missing or
+# not operational.
 
 set -eu
 
@@ -41,39 +40,36 @@ _env_json=$(pingcli pingone api "environments/${_env_id}" -O json --log-level er
 [ "$(printf '%s' "${_env_json}" | jq -r '.data.id // empty')" = "${_env_id}" ] \
   && _ok "environment present" || _fail "environment not readable"
 
-# 2. Baseline population exists with the managed name.
+# 2. Sample population exists with the managed name.
 _pop=$(pingcli pingone api "environments/${_env_id}/populations" -O json --log-level error 2>/dev/null \
-  | jq -r '[.data._embedded.populations[]? | select(.name == "Local Users")] | length')
+  | jq -r '[.data._embedded.populations[]? | select(.name == "Sample Users")] | length')
 [ "${_pop}" -ge 1 ] 2>/dev/null \
-  && _ok "population 'Local Users' present" || _fail "population 'Local Users' missing or renamed"
+  && _ok "population 'Sample Users' present" || _fail "population 'Sample Users' missing or renamed"
 
-# 3. Baseline worker applications exist and are enabled: the module-managed
-#    flow worker ("Master Environment") and the root protect worker
-#    ("Passwordless Solution Worker").
-_apps=$(pingcli pingone api "environments/${_env_id}/applications" -O json --log-level error 2>/dev/null \
-  | jq -r '[.data._embedded.applications[]? | select(.enabled == true and (.name == "Master Environment" or .name == "Passwordless Solution Worker"))] | length')
-[ "${_apps}" -ge 2 ] 2>/dev/null \
-  && _ok "worker applications 'Master Environment' + 'Passwordless Solution Worker' enabled" \
-  || _fail "worker applications missing/disabled (${_apps:-0}/2)"
-
-# 4. Baseline OIDC portal application exists and is enabled.
+# 3. DaVinci Connection Worker application exists and is enabled.
 _app=$(pingcli pingone api "environments/${_env_id}/applications" -O json --log-level error 2>/dev/null \
-  | jq -r '[.data._embedded.applications[]? | select(.name == "baseline-reference Customer Portal" and .enabled == true)] | length')
+  | jq -r '[.data._embedded.applications[]? | select(.name == "DaVinci Connection Worker" and .enabled == true)] | length')
 [ "${_app}" -ge 1 ] 2>/dev/null \
-  && _ok "OIDC app 'baseline-reference Customer Portal' enabled" || _fail "portal OIDC app missing/disabled"
+  && _ok "application 'DaVinci Connection Worker' enabled" || _fail "application 'DaVinci Connection Worker' missing/disabled"
 
-# 5. Terms of Service agreement exists.
+# 4. OIDC SDK resource exists.
+_res=$(pingcli pingone api "environments/${_env_id}/resources" -O json --log-level error 2>/dev/null \
+  | jq -r '[.data._embedded.resources[]? | select(.name == "OIDC SDK")] | length')
+[ "${_res}" -ge 1 ] 2>/dev/null \
+  && _ok "resource 'OIDC SDK' present" || _fail "resource 'OIDC SDK' missing"
+
+# 5. Terms of Service agreement exists and is enabled.
 _agr=$(pingcli pingone api "environments/${_env_id}/agreements" -O json --log-level error 2>/dev/null \
   | jq -r '[.data._embedded.agreements[]? | select(.name == "Terms of Service")] | length')
 [ "${_agr}" -ge 1 ] 2>/dev/null \
   && _ok "agreement 'Terms of Service' present" || _fail "agreement 'Terms of Service' missing"
 
-# 6. IRCO Starter Kit flow exists, deployed, and enabled.
-_MAIN_FLOW="IRCO Starter Kit"
+# 6. Protect main flow exists, deployed, and enabled.
+_MAIN_FLOW="PingOne DaVinci API Protect Example"
 _flow=$(pingcli davinci flows list -e "${_env_id}" -O json --log-level error 2>/dev/null \
   | jq -r '[.data[]? | select(.name == "'"${_MAIN_FLOW}"'")] | length')
 [ "${_flow}" -ge 1 ] 2>/dev/null \
-  && _ok "main flow 'IRCO Starter Kit' present" || _fail "IRCO Starter Kit flow missing"
+  && _ok "main flow 'PingOne DaVinci API Protect Example' present" || _fail "Protect flow missing"
 
 _flow_id=$(pingcli davinci flows list -e "${_env_id}" -O json --log-level error 2>/dev/null \
   | jq -r '.data[]? | select(.name == "'"${_MAIN_FLOW}"'") | .id' | head -1)
@@ -81,29 +77,26 @@ if [ -n "${_flow_id}" ]; then
   _flow_en=$(pingcli davinci flows get -e "${_env_id}" --flow-id "${_flow_id}" -O json --log-level error 2>/dev/null \
     | jq -r '.data.enabled // false')
   [ "${_flow_en}" = "true" ] \
-    && _ok "IRCO flow enabled" || _fail "IRCO flow not enabled"
+    && _ok "Protect flow enabled" || _fail "Protect flow not enabled"
   _flow_ver=$(pingcli davinci flows list -e "${_env_id}" -O json --log-level error 2>/dev/null \
     | jq -r '.data[]? | select(.name == "'"${_MAIN_FLOW}"'") | .currentVersion // empty')
   [ -n "${_flow_ver}" ] \
-    && _ok "IRCO flow deployed (version ${_flow_ver})" || _fail "IRCO flow not deployed"
+    && _ok "Protect flow deployed (version ${_flow_ver})" || _fail "Protect flow not deployed"
 else
-  _fail "IRCO flow not deployed (no flow ID)"
+  _fail "Protect flow not deployed (no flow ID)"
 fi
 
-# 6b. Baseline connector instances present (spot-check: Teleport, Variables,
-#     PingOne Authentication, PingOne Master).
+# 6b. Protect + Variables connector instances present.
 _ci=$(pingcli davinci connector-instances list -e "${_env_id}" -O json --log-level error 2>/dev/null \
-  | jq -r '[.data[]? | select(.name == "Teleport" or .name == "Variables" or .name == "PingOne Authentication" or .name == "PingOne Master")] | length')
-[ "${_ci}" -ge 4 ] 2>/dev/null \
-  && _ok "baseline connector instances present (Teleport/Variables/PingOne Authentication/PingOne Master)" \
-  || _fail "baseline connector instances missing (${_ci:-0}/4)"
+  | jq -r '[.data[]? | select(.name == "PingOne Protect" or .name == "Variables")] | length')
+[ "${_ci}" -ge 2 ] 2>/dev/null \
+  && _ok "Protect + Variables connector instances present" || _fail "solution connector instances missing (${_ci:-0}/2)"
 
-# 7. DaVinci application with API key enabled exists (serves the flow policy
-#    that the portal app's authorize call resolves via acr_values).
+# 7. DaVinci application with API key enabled exists.
 _app=$(pingcli davinci applications list -e "${_env_id}" -O json --log-level error 2>/dev/null \
-  | jq -r '[.data[]? | select(.name == "PingOne SSO Connection" and .apiKey.enabled == true)] | length')
+  | jq -r '[.data[]? | select(.name == "DaVinci API Protect Sample Application" and .apiKey.enabled == true)] | length')
 [ "${_app}" -ge 1 ] 2>/dev/null \
-  && _ok "DaVinci application 'PingOne SSO Connection' enabled" || _fail "DaVinci SSO Connection app missing/disabled"
+  && _ok "DaVinci application 'DaVinci API Protect Sample Application' enabled" || _fail "Protect DaVinci application missing/disabled"
 
 # 8. Terraform reports no differences (reconciliation complete) when TF vars available.
 if [ -n "${TF_VAR_pingone_license_id:-}" ] && [ -f terraform/.terraform.lock.hcl ]; then
