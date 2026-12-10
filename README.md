@@ -248,6 +248,14 @@ From a feature branch, export supported resources into the Terraform root:
 ./scripts/export_pingone.sh
 ```
 
+Set `PINGCLI_TERRAFORMER_BIN` to override the Ping CLI Terraformer executable.
+Shell aliases are not inherited by the script, so use the actual binary path for
+an alias such as `pingcli-terraformer-dev`:
+
+```bash
+PINGCLI_TERRAFORMER_BIN="$(go env GOPATH)/bin/pingcli-terraformer" ./scripts/export_pingone.sh
+```
+
 The script reads `pingone_environment_id` from Terraform output. It initializes the S3 backend using the same branch-specific state key as deployment, so the current branch determines the export environment. For an explicit target or detached checkout, pass the environment ID:
 
 ```bash
