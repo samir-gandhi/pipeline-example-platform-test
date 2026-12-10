@@ -13,3 +13,18 @@ resource "pingone_davinci_application_flow_policy" "pingcli__DaVinci-0020-API-00
     }
   ]
 }
+
+
+resource "pingone_davinci_application_flow_policy" "pingcli__temp-policy" {
+  environment_id         = var.pingone_environment_id
+  davinci_application_id = pingone_davinci_application.pingcli__temp-app.id
+  name                   = "temp-policy"
+  status                 = "enabled"
+
+  flow_distributions = [
+    {
+      id      = pingone_davinci_flow.pingcli__PingOne-0020-DaVinci-0020-API-0020-Protect-0020-Example.id
+      version = -1
+    }
+  ]
+}

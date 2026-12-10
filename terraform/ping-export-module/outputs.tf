@@ -3,14 +3,29 @@ output "pingone_davinci_application__pingcli__DaVinci-0020-API-0020-Protect-0020
   value       = pingone_davinci_application.pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Application.api_key.value
 }
 
+output "pingone_davinci_application__pingcli__temp-app__api_key__value" {
+  description = "The api_key.value of pingone_davinci_application pingcli__temp-app"
+  value       = pingone_davinci_application.pingcli__temp-app.api_key.value
+}
+
 output "pingone_davinci_application_flow_policy__pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Policy__id" {
   description = "The id of pingone_davinci_application_flow_policy pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Policy"
   value       = pingone_davinci_application_flow_policy.pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Policy.id
 }
 
+output "pingone_davinci_application_flow_policy__pingcli__temp-policy__id" {
+  description = "The id of pingone_davinci_application_flow_policy pingcli__temp-policy"
+  value       = pingone_davinci_application_flow_policy.pingcli__temp-policy.id
+}
+
 output "pingone_davinci_connector_instance__pingcli__Annotation__id" {
   description = "The id of pingone_davinci_connector_instance pingcli__Annotation"
   value       = pingone_davinci_connector_instance.pingcli__Annotation.id
+}
+
+output "pingone_davinci_connector_instance__pingcli__Code-0020-Snippet__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__Code-0020-Snippet"
+  value       = pingone_davinci_connector_instance.pingcli__Code-0020-Snippet.id
 }
 
 output "pingone_davinci_connector_instance__pingcli__Cookie__id" {

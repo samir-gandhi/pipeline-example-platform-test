@@ -15,5 +15,6 @@ module "ping-export" {
   davinci_connection_PingOne_clientSecret              = pingone_application_secret.davinci_connection_worker.secret
   davinci_connection_PingOne_envId                     = pingone_environment.target_environment.id
   davinci_connection_PingOne_region                    = var.pingone_client_region_code
+  davinci_variable_temp_var_value                      = var.davinci_variable_temp_var_value
 
 }

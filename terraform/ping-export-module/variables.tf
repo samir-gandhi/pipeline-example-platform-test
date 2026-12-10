@@ -44,3 +44,9 @@ variable "davinci_connection_PingOne_region" {
   type        = string
   description = "region property for pingcli__PingOne connector"
 }
+# Pingone_davinci_variable Variables
+
+variable "davinci_variable_temp_var_value" {
+  type        = string
+  description = "Value for DaVinci variable temp-var"
+}

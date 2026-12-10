@@ -13,3 +13,18 @@ resource "pingone_davinci_application" "pingcli__DaVinci-0020-API-0020-Protect-0
     scopes        = ["openid", "profile"]
   }
 }
+
+
+resource "pingone_davinci_application" "pingcli__temp-app" {
+  environment_id = var.pingone_environment_id
+  name           = "temp-app"
+
+  api_key = {
+    enabled = true
+  }
+
+  oauth = {
+    grant_types = ["authorizationCode"]
+    scopes      = ["openid", "profile"]
+  }
+}
