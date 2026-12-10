@@ -1,8 +1,9 @@
-resource "pingone_davinci_flow_deploy" "irco_starter_kit" {
-  environment_id = pingone_environment.brand.id
-  flow_id        = pingone_davinci_flow.irco_starter_kit.id
+
+resource "pingone_davinci_flow_deploy" "pingcli__PingOne-0020-DaVinci-0020-API-0020-Protect-0020-Example" {
+  environment_id = var.pingone_environment_id
+  flow_id        = pingone_davinci_flow.pingcli__PingOne-0020-DaVinci-0020-API-0020-Protect-0020-Example.id
 
   deploy_trigger_values = {
-    deployed_version = pingone_davinci_flow.irco_starter_kit.current_version
+    deployed_version = pingone_davinci_flow.pingcli__PingOne-0020-DaVinci-0020-API-0020-Protect-0020-Example.current_version
   }
 }

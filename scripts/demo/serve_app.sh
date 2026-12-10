@@ -37,8 +37,8 @@ ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain(cert, key)
 httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
 
-print(f"Serving https://127.0.0.1:{args.port} (certs/ from repo)")
-print("Open https://127.0.0.1:8080 in a browser (accept the self-signed cert warning).")
+print(f"Serving https://127.0.0.1:{args.port}/index.html (certs/ from repo)")
+print(f"Open https://127.0.0.1:{args.port}/index.html in a browser (accept the self-signed cert warning).")
 try:
     httpd.serve_forever()
 except KeyboardInterrupt:

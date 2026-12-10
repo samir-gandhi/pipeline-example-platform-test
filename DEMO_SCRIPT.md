@@ -12,7 +12,7 @@ Terms-of-Service agreement. Key resource names:
 - Population: **Local Users** · Agreement: **Terms of Service**
 - Worker apps: **Master Environment** (module) + **Passwordless Solution Worker** (root)
 - prod sample app is pipeline-hosted at **https://demo.pingdevops.com**; feature
-  envs run it locally on **https://127.0.0.1:8080**
+  envs run it locally on **https://127.0.0.1:8080/index.html**
 
 ## Conventions
 
@@ -156,7 +156,7 @@ sh scripts/demo/validate_resources.sh --env prod    # ~12 OK lines incl. flow de
 open https://demo.pingdevops.com                    # prod app, pipeline-hosted
 
 # Feature-branch envs have no DNS — run the app locally instead:
-sh scripts/demo/serve_app.sh &                      # https://127.0.0.1:8080
+sh scripts/demo/serve_app.sh &                      # https://127.0.0.1:8080/index.html
 ```
 
 Browser: register a new user (e.g. `demouser1@mailinator.com` / `2FederateM0re!`)

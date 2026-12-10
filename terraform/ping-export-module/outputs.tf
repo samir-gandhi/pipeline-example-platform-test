@@ -1,40 +1,50 @@
-output "environment_id" {
-  description = "The brand environment ID."
-  value       = pingone_environment.brand.id
+output "pingone_davinci_application__pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Application__api_key__value" {
+  description = "The api_key.value of pingone_davinci_application pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Application"
+  value       = pingone_davinci_application.pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Application.api_key.value
 }
 
-output "environment_name" {
-  description = "The brand environment name."
-  value       = pingone_environment.brand.name
+output "pingone_davinci_application_flow_policy__pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Policy__id" {
+  description = "The id of pingone_davinci_application_flow_policy pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Policy"
+  value       = pingone_davinci_application_flow_policy.pingcli__DaVinci-0020-API-0020-Protect-0020-Sample-0020-Policy.id
 }
 
-output "oidc_app_id" {
-  description = "The OIDC application delivering the login experience."
-  value       = pingone_application.baseline_reference_customer_portal.id
+output "pingone_davinci_connector_instance__pingcli__Annotation__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__Annotation"
+  value       = pingone_davinci_connector_instance.pingcli__Annotation.id
 }
 
-output "key_rotation_policy_id" {
-  description = "Signing key rotation policy for the brand environment."
-  value       = pingone_key_rotation_policy.brand.id
+output "pingone_davinci_connector_instance__pingcli__Cookie__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__Cookie"
+  value       = pingone_davinci_connector_instance.pingcli__Cookie.id
 }
 
-output "oidc_api_key" {
-  description = "DaVinci SSO Connection app API key (sample-app runtime config)."
-  value       = pingone_davinci_application.pingone_sso_connection.api_key.value
+output "pingone_davinci_connector_instance__pingcli__Error-0020-Message__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__Error-0020-Message"
+  value       = pingone_davinci_connector_instance.pingcli__Error-0020-Message.id
 }
 
-output "oidc_client_id" {
-  description = "OIDC client ID of the portal application (sample-app redirect flow)."
-  value       = pingone_application.baseline_reference_customer_portal.oidc_options.client_id
+output "pingone_davinci_connector_instance__pingcli__Http__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__Http"
+  value       = pingone_davinci_connector_instance.pingcli__Http.id
 }
 
-output "portal_client_secret" {
-  description = "Client secret of the portal OIDC application (sample-app token exchange)."
-  value       = pingone_application_secret.portal_secret.secret
-  sensitive   = true
+output "pingone_davinci_connector_instance__pingcli__PingOne-0020-Protect__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__PingOne-0020-Protect"
+  value       = pingone_davinci_connector_instance.pingcli__PingOne-0020-Protect.id
 }
 
-output "flow_policy_id" {
-  description = "DaVinci flow policy distributing the sign-on flow (authorize acr_values)."
-  value       = pingone_davinci_application_flow_policy.pingone___sign_on_and_registration.id
+output "pingone_davinci_connector_instance__pingcli__PingOne__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__PingOne"
+  value       = pingone_davinci_connector_instance.pingcli__PingOne.id
 }
+
+output "pingone_davinci_connector_instance__pingcli__Variables__id" {
+  description = "The id of pingone_davinci_connector_instance pingcli__Variables"
+  value       = pingone_davinci_connector_instance.pingcli__Variables.id
+}
+
+output "pingone_davinci_flow__pingcli__PingOne-0020-DaVinci-0020-API-0020-Protect-0020-Example__id" {
+  description = "The id of pingone_davinci_flow pingcli__PingOne-0020-DaVinci-0020-API-0020-Protect-0020-Example"
+  value       = pingone_davinci_flow.pingcli__PingOne-0020-DaVinci-0020-API-0020-Protect-0020-Example.id
+}
+
