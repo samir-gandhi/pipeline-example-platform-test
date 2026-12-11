@@ -164,12 +164,43 @@ The Terraformer export generates `terraform/ping-export-module/` plus a small
 `terraform/ping-export-terraform.auto.tfvars` (gitignored). Connector
 credentials and the environment id are **not** exported: the module wrapper
 (`terraform/ping-export-module.tf`) derives them from the environment's worker
-applications and `target_environment`, so every branch deploys the same code
-and no per-environment secret upload is required. Generated import blocks
+applications and `target_environment`. Generated import blocks
 (`terraform/ping-export-imports.tf`) only apply to the source environment —
 the export script sets them aside as `terraform/imports-reference.tf`; adopt
 imports manually with `./scripts/local_feature_deploy.sh` when adopting an
 existing environment.
+
+Other exported variable values are stored per branch in GitHub environments.
+Run this from the feature branch to create its environment if needed and upload
+the local tfvars as base64 in `PING_EXPORT_TERRAFORM_AUTO_VARS`:
+
+```bash
+./scripts/push_env_secrets.sh
+```
+
+The default input is `terraform/ping-export-terraform.auto.tfvars`. The script
+validates line-oriented key=value assignments without printing values. Use
+`--dry-run` to inspect the target environment and file metadata only.
+
+For QA and prod, `--file` is required so the source of each protected
+environment's values is explicit:
+
+```bash
+./scripts/push_env_secrets.sh --env qa --file qa.auto.tfvars
+./scripts/push_env_secrets.sh --env prod --file prod.auto.tfvars
+```
+
+Run the feature-branch script before the first deployment of a new GitHub
+environment. Apply jobs decode the optional bundle into the ignored auto-tfvars
+path using owner-only permissions and remove it on exit. Ephemeral runner
+storage is appropriate, but GitHub masks the base64 bundle rather than each
+decoded value: never print the file, and mark secret-valued Terraform variables
+`sensitive = true`.
+
+PR validation compares `terraform/ping-export-variables.tf` with the target
+branch. It emits a warning for new variables, checks that the target GitHub
+environment supplies every required value, and adds a secret-free `REPLACE_ME`
+template and upload commands to the PR job summary when action is needed.
 ### Deploy Prod and QA
 
 The final step before creating new features is to deploy the static environments `prod` and `qa`.

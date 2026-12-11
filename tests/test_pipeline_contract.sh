@@ -33,7 +33,18 @@ fi
 grep -q 'pingone_davinci_connector_instance' terraform/ping-export-module/pingone_davinci_connector_instance.tf
 grep -q '_output_dir="terraform"' scripts/export_pingone.sh
 grep -q -- '--include-values' scripts/export_pingone.sh
+grep -q '_pingcli_terraformer=${PINGCLI_TERRAFORMER_BIN:-pingcli-terraformer}' scripts/export_pingone.sh
+grep -q 'HEAD)' scripts/export_pingone.sh
+grep -q 'detached checkout requires --environment-id' scripts/export_pingone.sh
+grep -Fq "grep -Eqv '^[[:space:]]*(#|\$)' terraform/ping-export-variables.tf" scripts/export_pingone.sh
 git check-ignore -q pingcli-localsecrets
+
+# Generated export values are branch-scoped GitHub environment secrets.
+grep -R -q 'PING_EXPORT_TERRAFORM_AUTO_VARS' .github/workflows/push.yml .github/workflows/pull_request.yml
+grep -q 'render_export_tfvars_template.py' .github/workflows/pull_request.yml
+test -x scripts/push_env_secrets.sh
+sh tests/test_push_env_secrets.sh
+python3 -I tests/test_render_export_tfvars_template.py
 
 # Connector credentials and environment id are derived, not exported: the
 # wrapper must reference the worker applications and target_environment, and
